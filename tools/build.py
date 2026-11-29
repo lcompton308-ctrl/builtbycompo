@@ -23,12 +23,23 @@ def ribbon_track(words, n=8):
     return f'<div class="ribbon-shift" data-speed="{{speed}}"><div class="ribbon-track" aria-hidden="true">{spans}{spans}</div></div>'
 
 def ribbons(low=False):
+    # The words run round a big circle that matches the band's curve, and the whole line of words turns
+    # (a plain rotation, which phones animate smoothly). The band itself stays still.
     unit = "Websites that work  •  Bespoke builds  •  Built only for you  •  "
-    pid, d, dy, cls, dirn = ("arc-path-low", "M-200,5 Q760,470 1800,185", "27", "arc arc-low", "1") if low else ("arc-path", "M-200,395 Q760,-70 1800,215", "27", "arc", "-1")
+    R = 2733.8
+    if low:
+        pid, d, cls, cy = "arc-path-low", "M-200,5 Q760,470 1800,185", "arc arc-low", -2440.1
+        circle = f"M1027,{cy + R:.1f} A{R},{R} 0 1 0 1027,{cy - R:.1f} A{R},{R} 0 1 0 1027,{cy + R:.1f}"
+    else:
+        pid, d, cls, cy = "arc-path", "M-200,395 Q760,-70 1800,215", "arc", 2840.1
+        circle = f"M1027,{cy - R:.1f} A{R},{R} 0 1 1 1027,{cy + R:.1f} A{R},{R} 0 1 1 1027,{cy - R:.1f}"
     return f'''<div class="{cls}" role="img" aria-label="Websites that work. Bespoke builds. Built only for you.">
   <svg viewBox="0 0 1600 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <path id="{pid}" d="{d}" fill="none" stroke="#ff5412" stroke-width="150"/>
-    <text dy="{dy}" xml:space="preserve"><textPath href="#{pid}" startOffset="0" data-unit="{len(unit)}" data-dir="{dirn}">{unit * 7}</textPath></text>
+    <path d="{d}" fill="none" stroke="#ff5412" stroke-width="150"/>
+    <g class="spin" style="transform-box: view-box; transform-origin: 1027px {cy:.1f}px">
+      <path id="{pid}" d="{circle}" fill="none"/>
+      <text dy="27" xml:space="preserve"><textPath href="#{pid}" data-unit="{html.escape(unit)}" data-r="{R}">{unit * 9}</textPath></text>
+    </g>
   </svg>
 </div>'''
 

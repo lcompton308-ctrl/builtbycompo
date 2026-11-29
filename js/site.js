@@ -177,32 +177,34 @@
     setTimeout(function () { setInterval(roll, 2100); }, 2600);
   }
 
-  /* ----- Curved ribbon: text travels along the curve -----
-     Driven by the browser's own SVG animation rather than a script loop: iPhones were missing the script's updates
-     and the ribbon froze. The length of one phrase is measured from the whole line, which Safari reports reliably. */
+  /* ----- Curved ribbon: the words turn round a big circle -----
+     A plain rotation of the line of words, which iPhones animate as smoothly as Android and PC
+     (moving text along a path made iPhones jump or freeze). The words are spaced to fill the circle exactly,
+     so turning by one phrase brings the line back to where it started and the loop has no seam. */
   document.querySelectorAll(".arc textPath").forEach(function (tp) {
-    var text = tp.parentNode, svg = text.ownerSVGElement, dir = parseFloat(tp.dataset.dir || "-1"), anim = null;
-    if (reduce) return;
+    var text = tp.parentNode, spin = text.parentNode, svg = text.ownerSVGElement, anim = null, vis = true;
+    if (reduce || !spin.animate) return;
     function start() {
-      var unit = 0;
-      try { unit = text.getComputedTextLength() / 7; } catch (e) { unit = 0; }
-      if (!(unit > 0)) return;
-      var from = dir < 0 ? -unit : -2 * unit, to = dir < 0 ? -2 * unit : -unit;
-      if (!anim) { anim = document.createElementNS("http://www.w3.org/2000/svg", "animate"); tp.appendChild(anim); }
-      anim.setAttribute("attributeName", "startOffset");
-      anim.setAttribute("from", from.toFixed(1));
-      anim.setAttribute("to", to.toFixed(1));
-      anim.setAttribute("dur", (unit / 110).toFixed(2) + "s");     // the same speed as before: 110 units a second
-      anim.setAttribute("repeatCount", "indefinite");
-      if (typeof anim.beginElement === "function") anim.beginElement();
+      var unitText = tp.dataset.unit, R = parseFloat(tp.dataset.r), C = 2 * Math.PI * R, one = 0;
+      var probe = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      probe.setAttribute("xml:space", "preserve"); probe.textContent = unitText; text.parentNode.appendChild(probe);
+      try { one = probe.getComputedTextLength(); } catch (e) { one = 0; }
+      probe.parentNode.removeChild(probe);
+      if (!(one > 0)) return;
+      var k = Math.max(1, Math.round(C / one)), step = 360 / k, perUnit = C / k;
+      tp.textContent = new Array(k + 1).join(unitText);
+      tp.setAttribute("textLength", C.toFixed(1)); tp.setAttribute("lengthAdjust", "spacing");
+      if (anim) anim.cancel();
+      anim = spin.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(" + (-step) + "deg)" }],
+        { duration: perUnit / 110 * 1000, iterations: Infinity, easing: "linear" });   // the same speed as before
+      sync();
     }
+    function sync() { if (!anim) return; if (paused || !vis) anim.pause(); else anim.play(); }
     start();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(start);
+    if ("IntersectionObserver" in window) new IntersectionObserver(function (en) { vis = en[0].isIntersecting; sync(); }).observe(svg);
     var was = null;
-    setInterval(function () {                                       // follows the "Pause animations" link
-      if (paused === was || !svg || !svg.pauseAnimations) return;
-      was = paused; if (paused) svg.pauseAnimations(); else svg.unpauseAnimations();
-    }, 400);
+    setInterval(function () { if (paused !== was) { was = paused; sync(); } }, 400);   // follows the "Pause animations" link
   });
 
   /* ----- Big statement: words turn from pale orange to charcoal as you scroll ----- */
