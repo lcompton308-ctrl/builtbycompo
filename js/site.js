@@ -31,13 +31,21 @@
   if (head && window.CSS && CSS.supports && CSS.supports("clip-path", "polygon(0 0, 1px 0, 1px 1px)")) {
     var watch = [].slice.call(head.querySelectorAll(".logo, .menu-btn, .nav > .btn"));
     var layer = document.createElement("div"); layer.className = "head-alt"; layer.setAttribute("aria-hidden", "true"); head.appendChild(layer);
-    var pairs = watch.map(function (el) {
-      el.classList.remove("is-white");
+    var copy = function (el, white) {
       var tw = el.cloneNode(true); tw.removeAttribute("id"); tw.removeAttribute("aria-controls"); tw.removeAttribute("aria-label");
-      tw.setAttribute("tabindex", "-1"); tw.classList.add("is-white", "twin"); layer.appendChild(tw);
-      // each copy is cut to its own part, so taps on the white part land on the copy: pass them on
+      tw.setAttribute("tabindex", "-1"); tw.classList.add("twin", white ? "is-white" : "twin-o"); layer.appendChild(tw);
+      // each copy is cut to its own part, so taps on that part land on the copy: pass them on
       if (tw.tagName === "BUTTON") tw.addEventListener("click", function (e) { e.preventDefault(); el.click(); });
-      return { el: el, tw: tw };
+      return tw;
+    };
+    var NS = "http://www.w3.org/2000/svg", defs = document.createElementNS(NS, "svg");
+    defs.setAttribute("aria-hidden", "true"); defs.setAttribute("width", "0"); defs.setAttribute("height", "0");
+    defs.style.cssText = "position:absolute;width:0;height:0;overflow:hidden"; document.body.appendChild(defs);
+    var pairs = watch.map(function (el, i) {
+      el.classList.remove("is-white");
+      var cp = document.createElementNS(NS, "clipPath"); cp.id = "head-cut-" + i; cp.setAttribute("clipPathUnits", "userSpaceOnUse"); defs.appendChild(cp);
+      var to = copy(el, false); to.style.clipPath = "url(#" + cp.id + ")";
+      return { el: el, tw: copy(el, true), to: to, cp: cp };   // white copy for the colour, orange copy for white things on it
     });
     head.classList.add("has-twins");
     var lumH = function (r, g, b) { var f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
@@ -47,9 +55,29 @@
       return sat > 60 && lumH(r, g, b) < 0.6;
     };
     // The red and orange areas: found once (and again on resize), measured every frame
-    var areas = [], arcs = [];
+    var areas = [], arcs = [], boxes = [], svgs = [], texts = [];
+    var light = function (c) { var m = c.match(/[\d.]+/g); return !!m && (m.length < 4 || parseFloat(m[3]) > 0.5) && lumH(+m[0], +m[1], +m[2]) > 0.6; };
+    // White letters and white boxes sitting on a coloured area: the logo turns orange over them, in their exact shapes
+    var lightBits = function (area) {
+      area.querySelectorAll("*").forEach(function (d) {
+        var tag = d.tagName.toLowerCase();
+        if (d.closest("svg") && tag !== "text") return;
+        var cs = getComputedStyle(d);
+        if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) < 0.3) return;
+        if (tag === "text") {
+          if (!light(cs.fill)) return;
+          if (!d.id) d.id = "hx" + (svgs.length + 1);
+          ["font-family", "font-size", "font-weight", "letter-spacing"].forEach(function (p) { d.setAttribute(p, cs.getPropertyValue(p)); });
+          svgs.push(d); return;
+        }
+        if (d.offsetWidth > 16 && light(cs.backgroundColor)) boxes.push(d);
+        if (!light(cs.color)) return;
+        var nodes = [].filter.call(d.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); });
+        if (nodes.length) texts.push({ el: d, nodes: nodes, fs: parseFloat(cs.fontSize) || 16 });
+      });
+    };
     var scan = function () {
-      areas = []; arcs = [];
+      areas = []; arcs = []; boxes = []; svgs = []; texts = [];
       document.querySelectorAll("main *, footer, footer *").forEach(function (el) {
         if (head.contains(el) || el.closest(".site-head, .intro-cover")) return;
         var cs = getComputedStyle(el); if (cs.position === "fixed" || !strong(cs)) return;
@@ -59,6 +87,7 @@
         if (el.classList.contains("hero-panel")) { var af = getComputedStyle(el, "::after"); if (af.content !== "none") fadeBot = (parseFloat(af.height) || 0) * 0.7; }
         areas.push({ el: el, fadeTop: fadeTop, fadeBot: fadeBot });
       });
+      areas.forEach(function (a) { if (!areas.some(function (o) { return o !== a && o.el.contains(a.el); })) lightBits(a.el); });
       document.querySelectorAll(".arc").forEach(function (arc) {
         var path = arc.querySelector("path"); if (!path || !path.getTotalLength) return;
         var L = path.getTotalLength(), pts = [];
@@ -81,6 +110,20 @@
       return null;
     };
     var polyOf = function (pts) { return pts.map(function (p) { return p[0].toFixed(1) + "px " + p[1].toFixed(1) + "px"; }).join(","); };
+    var cw = function (q) {   // all shapes run clockwise, so overlapping ones add up instead of cancelling
+      var s = 0; for (var i = 0; i < q.length; i++) { var a = q[i], b = q[(i + 1) % q.length]; s += (b[0] - a[0]) * (b[1] + a[1]); }
+      return s > 0 ? q.slice().reverse() : q;
+    };
+    var hit = function (q, r) {
+      var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      q.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+      return x1 > r.left && x0 < r.right && y1 > r.top && y0 < r.bottom;
+    };
+    var join = function (polys, r) {   // several shapes as one clip: each joined to the first by a hairline there and back
+      var loc = function (p) { return [p[0] - r.left, p[1] - r.top]; }, o = loc(polys[0][0]), out = [];
+      polys.forEach(function (q) { var p = cw(q).map(loc); out = out.concat(p, [p[0], o]); });
+      return "polygon(" + polyOf(out) + ")";
+    };
     var running = false, lastMove = 0, headCheck = function () {
       var hr = head.getBoundingClientRect(), menu = document.documentElement.classList.contains("menu-open");
       var rects = areas.map(function (a) { var r = a.el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top + a.fadeTop, b: r.bottom - a.fadeBot }; });
@@ -101,7 +144,7 @@
             if (q[3][1] - q[0][1] > 0.5 || q[2][1] - q[1][1] > 0.5) polys.push(q);
           });
         }
-        if (!polys.length) { tw.style.visibility = "hidden"; pr.el.style.clipPath = ""; return; }
+        if (!polys.length) { tw.style.visibility = "hidden"; pr.to.style.visibility = "hidden"; pr.el.style.clipPath = ""; return; }
         // the white copy sits exactly over the original
         tw.style.visibility = "visible"; tw.style.width = r.width + "px"; tw.style.height = r.height + "px";
         tw.style.transform = "translate(" + (r.left - hr.left).toFixed(1) + "px," + (r.top - hr.top).toFixed(1) + "px)";
@@ -113,6 +156,47 @@
         });
         tw.style.clipPath = "polygon(" + polyOf(cut) + ")";
         pr.el.style.clipPath = "polygon(" + polyOf(hole) + ")";
+        // white letters, white boxes and the ribbon's letters on top of the colour: orange again, in their own shapes
+        var svg = "", near = function (q) { return q.bottom > r.top && q.top < r.bottom && q.right > r.left && q.left < r.right; };
+        var num = function (v) { return (+v).toFixed(1); };
+        boxes.forEach(function (d) {
+          var q = d.getBoundingClientRect(); if (!near(q)) return;
+          var rad = parseFloat(getComputedStyle(d).borderTopLeftRadius) || 0;
+          svg += '<rect x="' + num(q.left - r.left) + '" y="' + num(q.top - r.top) + '" width="' + num(q.width) + '" height="' + num(q.height) + '" rx="' + num(Math.min(rad, q.height / 2)) + '"/>';
+        });
+        texts.forEach(function (g) {
+          if (!near(g.el.getBoundingClientRect())) return;
+          var rg = document.createRange();
+          g.nodes.forEach(function (n) {
+            for (var i = 0; i < n.textContent.length; i++) {
+              if (/\s/.test(n.textContent[i])) continue;
+              rg.setStart(n, i); rg.setEnd(n, i + 1);
+              var q = rg.getClientRects()[0]; if (!q || !near(q)) continue;
+              var pad = Math.max(0, (q.height - g.fs * 0.95) / 2);
+              svg += '<rect x="' + num(q.left - r.left) + '" y="' + num(q.top + pad - r.top) + '" width="' + num(q.width) + '" height="' + num(q.height - pad * 2) + '"/>';
+            }
+          });
+        });
+        svgs.forEach(function (d) {
+          var q = d.getBoundingClientRect(); if (!near(q)) return;
+          var m = d.getScreenCTM(); if (!m) return;
+          svg += '<use href="#' + d.id + '" transform="matrix(' + [m.a, m.b, m.c, m.d, m.e - r.left, m.f - r.top].map(function (v) { return v.toFixed(4); }).join(" ") + ')"/>';
+        });
+        arcs.forEach(function (a, i) {
+          if (!arcM[i] || !a.el._glyphs || !a.el.classList.contains("cv-on")) return;
+          var f = a.el._fit, bx = arcM[i].box.left + f[1], by = arcM[i].box.top + f[2], k = f[0], xs = [], ys = [], rs = [], str = "";
+          a.el._glyphs.forEach(function (g) {
+            var c = Math.cos(g[2]), s = Math.sin(g[2]);
+            var lx = bx + (g[0] - g[3] / 2 * c) * k, ly = by + (g[1] - g[3] / 2 * s) * k;           // left end of the letter's baseline
+            if (Math.abs(lx - r.left - r.width / 2) > r.width / 2 + f[3] * k || Math.abs(ly - r.top - r.height / 2) > r.height / 2 + f[3] * k) return;
+            xs.push(num(lx - r.left)); ys.push(num(ly - r.top)); rs.push(num(g[2] * 180 / Math.PI)); str += g[4];
+          });
+          if (str) svg += '<text x="' + xs.join(" ") + '" y="' + ys.join(" ") + '" rotate="' + rs.join(" ") + '" font-family=\'' + f[4].replace(/'/g, '"') + '\' font-weight="800" font-size="' + num(f[3] * k) + '">' + str.replace(/&/g, "&amp;").replace(/</g, "&lt;") + '</text>';
+        });
+        var to = pr.to;
+        if (!svg) { to.style.visibility = "hidden"; return; }
+        to.style.visibility = "visible"; to.style.width = tw.style.width; to.style.height = tw.style.height; to.style.transform = tw.style.transform;
+        if (pr.last !== svg) { pr.cp.innerHTML = svg; pr.last = svg; }
       });
       if (running && performance.now() - lastMove < 400) requestAnimationFrame(headCheck); else running = false;
     };
@@ -121,7 +205,7 @@
     window.addEventListener("resize", function () { scan(); kick(); });
     document.addEventListener("toggle", function () { scan(); kick(); }, true);
     scan(); headCheck(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { scan(); kick(); });
-    setTimeout(function () { scan(); kick(); }, 2400);
+    setTimeout(function () { scan(); kick(); }, 2400); setTimeout(function () { scan(); kick(); }, 4500);
     window.BBC_HEAD_CHECK = kick;
     if (window.MutationObserver) new MutationObserver(kick).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });   // menu opening or closing
   }
@@ -265,15 +349,18 @@
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
       ctx.setTransform(sc * dpr, 0, 0, sc * dpr, ox * dpr, oy * dpr);
       ctx.font = "800 " + SIZE + "px " + family; ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-      var s = ((off % unitLen) + unitLen) % unitLen - unitLen, k = 0;
+      var s = ((off % unitLen) + unitLen) % unitLen - unitLen, k = 0, gl = [];
       while (s < L) {
         var w = widths[k], mid = s + w / 2;
         if (mid > 0 && mid < L && unit[k] !== " ") {
           var q = at(mid), nx = -q[3], ny = q[2];               // "down" for the letter is to the right of the direction of travel
-          ctx.save(); ctx.translate(q[0] + nx * DY, q[1] + ny * DY); ctx.rotate(Math.atan2(q[3], q[2])); ctx.fillText(unit[k], 0, 0); ctx.restore();
+          var gx = q[0] + nx * DY, gy = q[1] + ny * DY, ga = Math.atan2(q[3], q[2]);
+          ctx.save(); ctx.translate(gx, gy); ctx.rotate(ga); ctx.fillText(unit[k], 0, 0); ctx.restore();
+          gl.push([gx, gy, ga, w, unit[k]]);
         }
         s += w; k = (k + 1) % unit.length;
       }
+      arc._glyphs = gl; arc._fit = [sc, ox, oy, SIZE, family];     // the header reads these to turn orange over the white letters
     }
     function go() { measure(); if (!ready) return; arc.classList.add("cv-on"); size(); }
     go();
