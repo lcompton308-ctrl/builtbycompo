@@ -282,6 +282,18 @@
     }
   })();
 
+  /* ----- Footer name drops in and bounces each time the footer comes into view ----- */
+  (function () {
+    var fl = document.querySelector(".foot-logo");
+    if (!fl || !("IntersectionObserver" in window) || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+    fl.classList.add("wait");
+    new IntersectionObserver(function (en) {
+      var e = en[0];
+      if (e.intersectionRatio >= 0.5) { if (!fl.classList.contains("go")) { fl.classList.remove("wait"); fl.classList.add("go"); } }
+      else if (!e.isIntersecting) { fl.classList.remove("go"); fl.classList.add("wait"); }
+    }, { threshold: [0, 0.5] }).observe(fl);
+  })();
+
   /* ----- Testimonial card deck ----- */
   document.querySelectorAll(".deck-wrap").forEach(function (w) {
     var cards = Array.prototype.slice.call(w.querySelectorAll(".deck > li")), btn = w.querySelector(".deck-next"), count = w.querySelector(".deck-count");

@@ -517,3 +517,19 @@ section.tight[style*="padding-top:0"] { padding-top: 0; }
 @keyframes card-pan { 0%, 6% { transform: translateY(0); } 46%, 54% { transform: translateY(var(--dist, 0px)); } 94%, 100% { transform: translateY(0); } }
 @media (hover: hover) and (pointer: fine) { .card-work.live:hover img { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .card-work.live.play .shot img { animation: none; } .card-work.live .veil, .card-work.live .brand-logo { transition: none; } }
+
+/* Footer name: slightly bigger, and it drops in and bounces when the footer comes into view (29 Nov 2026) */
+.foot-logo { font-size: clamp(3.2rem, 15.6vw, 16rem); }
+.foot-logo.wait { opacity: 0; }
+.foot-logo.go { animation: foot-drop 1.25s linear both; }
+@keyframes foot-drop {
+  0% { opacity: 0; transform: translateY(-110%); animation-timing-function: cubic-bezier(.5, 0, 1, 1); }
+  12% { opacity: .94; }
+  40% { transform: translateY(0) scale(1.04, .92); animation-timing-function: cubic-bezier(0, 0, .5, 1); }
+  58% { transform: translateY(-20%) scale(1); animation-timing-function: cubic-bezier(.5, 0, 1, 1); }
+  74% { transform: translateY(0) scale(1.02, .96); animation-timing-function: cubic-bezier(0, 0, .5, 1); }
+  86% { transform: translateY(-6%); animation-timing-function: cubic-bezier(.5, 0, 1, 1); }
+  100% { opacity: .94; transform: translateY(0); }
+}
+.foot-logo { transform-origin: 50% 100%; }
+@media (prefers-reduced-motion: reduce) { .foot-logo.wait { opacity: .94; } .foot-logo.go { animation: none; } }
