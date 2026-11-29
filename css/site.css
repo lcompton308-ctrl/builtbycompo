@@ -533,9 +533,3 @@ section.tight[style*="padding-top:0"] { padding-top: 0; }
 }
 .foot-logo { transform-origin: 50% 100%; }
 @media (prefers-reduced-motion: reduce) { .foot-logo.wait { opacity: .94; } .foot-logo.go { animation: none; } }
-
-/* Hero gradient runs right down to the curved ribbon (29 Nov 2026): no fade to off-white above it.
-   The ribbon sits over the bottom of the gradient, and the area under its curve is filled with the page colour. */
-.hero-panel::after { display: none; }
-.hero-panel { padding-bottom: clamp(170px, 27vw, 400px); }
-.hero + .arc { margin-top: calc(-1 * clamp(170px, 27vw, 400px)); }

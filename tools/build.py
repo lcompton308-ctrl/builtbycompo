@@ -27,7 +27,7 @@ def ribbons(low=False):
     pid, d, dy, cls, dirn = ("arc-path-low", "M-200,5 Q760,470 1800,185", "27", "arc arc-low", "1") if low else ("arc-path", "M-200,395 Q760,-70 1800,215", "27", "arc", "-1")
     return f'''<div class="{cls}" role="img" aria-label="Websites that work. Bespoke builds. Built only for you.">
   <svg viewBox="0 0 1600 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    {f'<path d="{d} L1800,400 L-200,400 Z" fill="var(--canvas)"/>' if not low else ""}<path id="{pid}" d="{d}" fill="none" stroke="#ff5412" stroke-width="150"/>
+    <path id="{pid}" d="{d}" fill="none" stroke="#ff5412" stroke-width="150"/>
     <text dy="{dy}" xml:space="preserve"><textPath href="#{pid}" startOffset="0" data-unit="{len(unit)}" data-dir="{dirn}">{unit * 7}</textPath></text>
   </svg>
 </div>'''
