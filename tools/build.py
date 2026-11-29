@@ -379,16 +379,17 @@ PAGES["privacy.html"] = dict(title="Privacy policy · Built by Compo", desc="How
 <tr><th>When</th><th>What</th><th>Why (lawful basis)</th></tr>
 <tr><td>You email or WhatsApp me</td><td>Your name, business name, contact details and whatever you tell me</td><td>To reply and discuss your project (legitimate interests; steps before a contract)</td></tr>
 <tr><td>You become a client</td><td>Contact and billing details, project files, and records of our messages and payments</td><td>To do the work and get paid (contract); to keep tax records (legal obligation)</td></tr>
-<tr><td>You visit this website</td><td>Technical details such as your IP address, kept briefly in my host's security logs.</td><td>To keep the site secure and working (legitimate interests)</td></tr>
+<tr><td>You visit this website</td><td>Technical details such as your IP address, kept briefly in security logs, and an anonymous count of which pages are visited.</td><td>To keep the site secure and working, and to see which pages are useful (legitimate interests)</td></tr>
 </table></div>
 <p>The contact form on this site does not send or store anything. It only prepares a message in your own email or WhatsApp app.</p>
+<p>I use Cloudflare Web Analytics to count visits and see which pages are popular. It doesn't use cookies or track you across other sites, and it doesn't collect anything that identifies you.</p>
 <h2>Who I share it with</h2>
 <p>I never sell your information. I use a small number of trusted services to run the business, and they only process information on my instructions or as independent providers:</p>
 <ul>
 <li>Google Workspace, for email and documents</li>
 <li>WhatsApp (Meta), if you choose to message me there</li>
 <li>GitHub, which hosts this website</li>
-<li>Cloudflare, which manages my domain name</li>
+<li>Cloudflare, which manages my domain name, delivers this website and counts visits</li>
 </ul>
 <p>Some of these companies store information outside the UK. Where they do, they use safeguards approved under UK data protection law, such as the UK–US Data Bridge or standard contract clauses.</p>
 <h2>How long I keep it</h2>
@@ -400,7 +401,7 @@ PAGES["privacy.html"] = dict(title="Privacy policy · Built by Compo", desc="How
 <p>You can ask me for a copy of your information, ask me to correct or delete it, ask me to limit how I use it, or object to me using it. To do any of these, email <a href="mailto:{EMAIL}">{EMAIL}</a> and I'll reply within one month.</p>
 <p>If you're unhappy with how I've handled your information, please tell me first so I can put it right. You can also complain to the Information Commissioner's Office at <a href="https://ico.org.uk/make-a-complaint/" rel="noopener">ico.org.uk</a> or on 0303 123 1113.</p>
 <h2 id="cookies">Cookies</h2>
-<p>This website doesn't use cookies and doesn't save anything on your device. It has no advertising or tracking tools, which is why you don't see a cookie banner.</p>
+<p>This website doesn't use cookies and doesn't save anything on your device. It has no advertising tools, and the visit counter doesn't use cookies either, which is why you don't see a cookie banner.</p>
 <h2>Other policies</h2>
 <p>See also the <a href="terms.html">website terms</a> and the <a href="refunds.html">refund policy</a>.</p>
 <h2>Changes</h2>
