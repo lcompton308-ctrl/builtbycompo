@@ -177,23 +177,32 @@
     setTimeout(function () { setInterval(roll, 2100); }, 2600);
   }
 
-  /* ----- Curved ribbon: text travels along the curve ----- */
+  /* ----- Curved ribbon: text travels along the curve -----
+     Driven by the browser's own SVG animation rather than a script loop: iPhones were missing the script's updates
+     and the ribbon froze. The length of one phrase is measured from the whole line, which Safari reports reliably. */
   document.querySelectorAll(".arc textPath").forEach(function (tp) {
-    var text = tp.parentNode, unit = 0, off = 0, last = 0, vis = true, dir = parseFloat(tp.dataset.dir || "-1");
-    function measure() { try { unit = text.getSubStringLength(0, parseInt(tp.dataset.unit, 10)); } catch (e) { unit = 0; } }
-    measure(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+    var text = tp.parentNode, svg = text.ownerSVGElement, dir = parseFloat(tp.dataset.dir || "-1"), anim = null;
     if (reduce) return;
-    if ("IntersectionObserver" in window) new IntersectionObserver(function (en) { vis = en[0].isIntersecting; }).observe(text.ownerSVGElement);
-    function step(t) {
-      requestAnimationFrame(step);
-      if (t - last < 33) return;                    // about 30 redraws a second, whatever the screen's refresh rate
-      var dt = Math.min(100, t - (last || t)); last = t;
-      if (!paused && vis && unit > 0) {                        // keeps moving while you scroll
-        off += dir * dt * 0.11; if (off <= -unit) off += unit; if (off > 0) off -= unit;
-        tp.setAttribute("startOffset", (off - unit).toFixed(1));
-      }
+    function start() {
+      var unit = 0;
+      try { unit = text.getComputedTextLength() / 7; } catch (e) { unit = 0; }
+      if (!(unit > 0)) return;
+      var from = dir < 0 ? -unit : -2 * unit, to = dir < 0 ? -2 * unit : -unit;
+      if (!anim) { anim = document.createElementNS("http://www.w3.org/2000/svg", "animate"); tp.appendChild(anim); }
+      anim.setAttribute("attributeName", "startOffset");
+      anim.setAttribute("from", from.toFixed(1));
+      anim.setAttribute("to", to.toFixed(1));
+      anim.setAttribute("dur", (unit / 110).toFixed(2) + "s");     // the same speed as before: 110 units a second
+      anim.setAttribute("repeatCount", "indefinite");
+      if (typeof anim.beginElement === "function") anim.beginElement();
     }
-    requestAnimationFrame(step);
+    start();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(start);
+    var was = null;
+    setInterval(function () {                                       // follows the "Pause animations" link
+      if (paused === was || !svg || !svg.pauseAnimations) return;
+      was = paused; if (paused) svg.pauseAnimations(); else svg.unpauseAnimations();
+    }, 400);
   });
 
   /* ----- Big statement: words turn from pale orange to charcoal as you scroll ----- */
