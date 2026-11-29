@@ -24,55 +24,106 @@
     setPaused(!paused);
   });
 
-  /* ----- Header colours: the logo and menu look at what is behind them and turn white over red or orange ----- */
+  /* ----- Header colours: a white copy of the logo and menu sits over the orange one and is cut to the exact
+     shape of whatever red or orange area is behind it, so the colour change slides through the letters as you
+     scroll (no lag, no half-way colours). Worked out from positions only, every frame while scrolling. ----- */
   var head = document.querySelector(".site-head");
-  if (head && document.elementsFromPoint) {
-    var watch = head.querySelectorAll(".logo, .menu-btn, .nav > .btn"), headTick = false;
-    var lum = function (r, g, b) { var f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
-    var behind = function (x, y) {
-      var els = document.elementsFromPoint(x, y);
-      for (var i = 0; i < els.length; i++) {
-        if (head.contains(els[i]) || els[i].classList.contains("intro-cover")) continue;
-        if (els[i].classList.contains("site-foot")) {   // the top of the footer is still mostly off-white while it fades in
-          var fr = els[i].getBoundingClientRect(), fade = fadeOf(els[i], "::before");
-          if (y - fr.top < fade * 0.5) return [246, 244, 239];
-        }
-        if (els[i].classList.contains("hero-panel")) {  // and the bottom of the hero is fading out
-          var hr = els[i].getBoundingClientRect(), hf = fadeOf(els[i], "::after");
-          if (hr.bottom - y < hf * 0.5) return [246, 244, 239];
-        }
-        var col = bgOf(els[i]); if (col) return col;
-      }
-      return [246, 244, 239];
+  if (head && window.CSS && CSS.supports && CSS.supports("clip-path", "polygon(0 0, 1px 0, 1px 1px)")) {
+    var watch = [].slice.call(head.querySelectorAll(".logo, .menu-btn, .nav > .btn"));
+    var layer = document.createElement("div"); layer.className = "head-alt"; layer.setAttribute("aria-hidden", "true"); head.appendChild(layer);
+    var pairs = watch.map(function (el) {
+      el.classList.remove("is-white");
+      var tw = el.cloneNode(true); tw.removeAttribute("id"); tw.removeAttribute("aria-controls"); tw.removeAttribute("aria-label");
+      tw.setAttribute("tabindex", "-1"); tw.classList.add("is-white", "twin"); layer.appendChild(tw);
+      // each copy is cut to its own part, so taps on the white part land on the copy: pass them on
+      if (tw.tagName === "BUTTON") tw.addEventListener("click", function (e) { e.preventDefault(); el.click(); });
+      return { el: el, tw: tw };
+    });
+    head.classList.add("has-twins");
+    var lumH = function (r, g, b) { var f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    var strong = function (cs) {
+      var m = cs.backgroundColor.match(/[\d.]+/g); if (!m || (m.length > 3 && parseFloat(m[3]) < 0.5)) return false;
+      var r = +m[0], g = +m[1], b = +m[2], sat = Math.max(r, g, b) - Math.min(r, g, b);
+      return sat > 60 && lumH(r, g, b) < 0.6;
     };
-    // Looking up colours is slow, so remember each element's answer (cleared on resize)
-    var bgCache = new WeakMap(), fadeCache = {};
-    var bgOf = function (el) {
-      if (bgCache.has(el)) return bgCache.get(el);
-      var m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g), col = (m && (m.length < 4 || parseFloat(m[3]) > 0.5)) ? [+m[0], +m[1], +m[2]] : null;
-      if (el.tagName !== "DETAILS") bgCache.set(el, col);   // FAQ pills change colour when opened
-      return col;
-    };
-    var fadeOf = function (el, pseudo) { if (!(pseudo in fadeCache)) fadeCache[pseudo] = parseFloat(getComputedStyle(el, pseudo).height) || 0; return fadeCache[pseudo]; };
-    var headLast = 0, headTimer = null;
-    var headCheck = function () {
-      headTick = false; headLast = performance.now();
-      watch.forEach(function (el) {
-        var r = el.getBoundingClientRect(); if (!r.width) return;
-        var c = behind(r.left + Math.min(r.width / 2, 60), r.top + r.height / 2), L = lum(c[0], c[1], c[2]);
-        var sat = Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]);
-        el.classList.toggle("is-white", sat > 60 && L < 0.6);     // over a strong brand colour, not the pale page
+    // The red and orange areas: found once (and again on resize), measured every frame
+    var areas = [], arcs = [];
+    var scan = function () {
+      areas = []; arcs = [];
+      document.querySelectorAll("main *, footer, footer *").forEach(function (el) {
+        if (head.contains(el) || el.closest(".site-head, .intro-cover")) return;
+        var cs = getComputedStyle(el); if (cs.position === "fixed" || !strong(cs)) return;
+        if (el.offsetWidth < 40 || el.offsetHeight < 30) return;
+        var fadeTop = 0, fadeBot = 0;
+        if (el.classList.contains("site-foot")) fadeTop = (parseFloat(getComputedStyle(el, "::before").height) || 0) * 0.7;
+        if (el.classList.contains("hero-panel")) { var af = getComputedStyle(el, "::after"); if (af.content !== "none") fadeBot = (parseFloat(af.height) || 0) * 0.7; }
+        areas.push({ el: el, fadeTop: fadeTop, fadeBot: fadeBot });
       });
-      var lg = head.querySelector(".logo"); head.classList.toggle("over-dark", !!lg && lg.classList.contains("is-white"));
+      document.querySelectorAll(".arc").forEach(function (arc) {
+        var path = arc.querySelector("path"); if (!path || !path.getTotalLength) return;
+        var L = path.getTotalLength(), pts = [];
+        for (var i = 0; i <= 160; i++) { var p = path.getPointAtLength(L * i / 160); pts.push([p.x, p.y]); }
+        arcs.push({ el: arc, path: path, pts: pts, half: (parseFloat(path.getAttribute("stroke-width")) || 150) / 2 });
+      });
     };
-    // While scrolling, check at most about 8 times a second, plus once when the scroll settles
-    window.addEventListener("scroll", function () {
-      if (headTick) return;
-      var wait = 120 - (performance.now() - headLast);
-      if (wait <= 0) { headTick = true; requestAnimationFrame(headCheck); }
-      else { clearTimeout(headTimer); headTimer = setTimeout(headCheck, wait + 20); }
-    }, { passive: true });
-    window.addEventListener("resize", function () { bgCache = new WeakMap(); fadeCache = {}; headCheck(); }); headCheck(); setTimeout(headCheck, 2400);
+    // Where an orange band crosses the line x: its top and bottom on screen
+    var bandAt = function (a, m, x) {
+      var prev = null;
+      for (var i = 0; i < a.pts.length; i++) {
+        var sx = m.a * a.pts[i][0] + m.c * a.pts[i][1] + m.e, sy = m.b * a.pts[i][0] + m.d * a.pts[i][1] + m.f;
+        if (prev && (prev[0] - x) * (sx - x) <= 0 && sx !== prev[0]) {
+          var u = (x - prev[0]) / (sx - prev[0]), cy = prev[1] + (sy - prev[1]) * u, slope = (sy - prev[1]) / (sx - prev[0]);
+          var h = a.half * Math.hypot(m.a, m.b) * Math.sqrt(1 + slope * slope);
+          return [cy - h, cy + h];
+        }
+        prev = [sx, sy];
+      }
+      return null;
+    };
+    var polyOf = function (pts) { return pts.map(function (p) { return p[0].toFixed(1) + "px " + p[1].toFixed(1) + "px"; }).join(","); };
+    var running = false, lastMove = 0, headCheck = function () {
+      var hr = head.getBoundingClientRect(), menu = document.documentElement.classList.contains("menu-open");
+      var rects = areas.map(function (a) { var r = a.el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top + a.fadeTop, b: r.bottom - a.fadeBot }; });
+      var arcM = arcs.map(function (a) { var r = a.el.getBoundingClientRect(); return r.bottom < 0 || r.top > hr.bottom ? null : { m: a.path.getScreenCTM(), box: r }; });
+      pairs.forEach(function (pr) {
+        var r = pr.el.getBoundingClientRect(), tw = pr.tw, polys = [];
+        if (!menu && r.width && r.bottom > 0 && r.top < hr.bottom + 20) {
+          rects.forEach(function (q) {
+            var l = Math.max(q.l, r.left), rr = Math.min(q.r, r.right), t = Math.max(q.t, r.top), b = Math.min(q.b, r.bottom);
+            if (rr > l && b > t) polys.push([[l, t], [rr, t], [rr, b], [l, b]]);
+          });
+          arcs.forEach(function (a, i) {
+            var am = arcM[i]; if (!am) return;
+            var L = bandAt(a, am.m, r.left), R = bandAt(a, am.m, r.right); if (!L || !R) return;
+            var lo = Math.max(r.top, am.box.top), hi = Math.min(r.bottom, am.box.bottom);
+            var c = function (v) { return Math.min(hi, Math.max(lo, v)); };
+            var q = [[r.left, c(L[0])], [r.right, c(R[0])], [r.right, c(R[1])], [r.left, c(L[1])]];
+            if (q[3][1] - q[0][1] > 0.5 || q[2][1] - q[1][1] > 0.5) polys.push(q);
+          });
+        }
+        if (!polys.length) { tw.style.visibility = "hidden"; pr.el.style.clipPath = ""; return; }
+        // the white copy sits exactly over the original
+        tw.style.visibility = "visible"; tw.style.width = r.width + "px"; tw.style.height = r.height + "px";
+        tw.style.transform = "translate(" + (r.left - hr.left).toFixed(1) + "px," + (r.top - hr.top).toFixed(1) + "px)";
+        var loc = function (p) { return [p[0] - r.left, p[1] - r.top]; };
+        var o = loc(polys[0][0]), cut = [], hole = [[0, 0], [r.width, 0], [r.width, r.height], [0, r.height], [0, 0]];
+        polys.forEach(function (q) {
+          var p = q.map(loc); cut = cut.concat(p, [p[0], o]);              // white: the areas, joined by hairline seams
+          hole = hole.concat([p[0], p[3], p[2], p[1], p[0], [0, 0]]);       // original: everything but the areas
+        });
+        tw.style.clipPath = "polygon(" + polyOf(cut) + ")";
+        pr.el.style.clipPath = "polygon(" + polyOf(hole) + ")";
+      });
+      if (running && performance.now() - lastMove < 400) requestAnimationFrame(headCheck); else running = false;
+    };
+    var kick = function () { lastMove = performance.now(); if (!running) { running = true; requestAnimationFrame(headCheck); } };
+    window.addEventListener("scroll", kick, { passive: true });
+    window.addEventListener("resize", function () { scan(); kick(); });
+    document.addEventListener("toggle", function () { scan(); kick(); }, true);
+    scan(); headCheck(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { scan(); kick(); });
+    setTimeout(function () { scan(); kick(); }, 2400);
+    window.BBC_HEAD_CHECK = kick;
+    if (window.MutationObserver) new MutationObserver(kick).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });   // menu opening or closing
   }
 
   /* ----- Mobile menu ----- */
