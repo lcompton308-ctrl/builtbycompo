@@ -533,3 +533,7 @@ section.tight[style*="padding-top:0"] { padding-top: 0; }
 }
 .foot-logo { transform-origin: 50% 100%; }
 @media (prefers-reduced-motion: reduce) { .foot-logo.wait { opacity: .94; } .foot-logo.go { animation: none; } }
+
+/* Ribbon words drawn on a canvas over the band (29 Nov 2026); the SVG words are the fallback */
+.arc-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.arc.cv-on svg text { visibility: hidden; }

@@ -177,34 +177,66 @@
     setTimeout(function () { setInterval(roll, 2100); }, 2600);
   }
 
-  /* ----- Curved ribbon: the words turn round a big circle -----
-     A plain rotation of the line of words, which iPhones animate as smoothly as Android and PC
-     (moving text along a path made iPhones jump or freeze). The words are spaced to fill the circle exactly,
-     so turning by one phrase brings the line back to where it started and the loop has no seam. */
-  document.querySelectorAll(".arc textPath").forEach(function (tp) {
-    var text = tp.parentNode, spin = text.parentNode, svg = text.ownerSVGElement, anim = null, vis = true;
-    if (reduce || !spin.animate) return;
-    function start() {
-      var unitText = tp.dataset.unit, R = parseFloat(tp.dataset.r), C = 2 * Math.PI * R, one = 0;
-      var probe = document.createElementNS("http://www.w3.org/2000/svg", "text");
-      probe.setAttribute("xml:space", "preserve"); probe.textContent = unitText; text.parentNode.appendChild(probe);
-      try { one = probe.getComputedTextLength(); } catch (e) { one = 0; }
-      probe.parentNode.removeChild(probe);
-      if (!(one > 0)) return;
-      var k = Math.max(1, Math.round(C / one)), step = 360 / k, perUnit = C / k;
-      tp.textContent = new Array(k + 1).join(unitText);
-      tp.setAttribute("textLength", C.toFixed(1)); tp.setAttribute("lengthAdjust", "spacing");
-      if (anim) anim.cancel();
-      anim = spin.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(" + (-step) + "deg)" }],
-        { duration: perUnit / 110 * 1000, iterations: Infinity, easing: "linear" });   // the same speed as before
-      sync();
+  /* ----- Curved ribbon: the words are drawn onto a canvas laid over the band, letter by letter along its curve -----
+     iPhones can't move SVG text along a path smoothly (it froze, then jumped), and turning the whole line of words
+     was too heavy for them. Drawing about 40 letters a frame onto a canvas is light for every phone, so it stays
+     smooth everywhere. The SVG words stay underneath as the fallback and are hidden once the canvas is drawing. */
+  document.querySelectorAll(".arc").forEach(function (arc) {
+    var svg = arc.querySelector("svg"), pathEl = arc.querySelector("path[id]"), tp = arc.querySelector("textPath");
+    if (!svg || !pathEl || !tp) return;
+    var cv = document.createElement("canvas"), ctx = cv.getContext && cv.getContext("2d");
+    if (!ctx) return;
+    cv.setAttribute("aria-hidden", "true"); cv.className = "arc-cv"; arc.appendChild(cv);
+    var dir = parseFloat(tp.dataset.dir || "-1"), unit = tp.textContent.slice(0, parseInt(tp.dataset.unit, 10)).toUpperCase();
+    var family = getComputedStyle(tp.parentNode).fontFamily, SIZE = 84, DY = 27;
+    // the curve, sampled once: points and running length
+    var L = pathEl.getTotalLength(), N = 500, pts = [];
+    for (var i = 0; i <= N; i++) { var p = pathEl.getPointAtLength(L * i / N); pts.push([p.x, p.y]); }
+    function at(s) {                                   // point and direction at distance s along the curve
+      var f = Math.max(0, Math.min(N - 1e-6, s / L * N)), i = Math.floor(f), u = f - i, a = pts[i], b = pts[i + 1];
+      var dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1;
+      return [a[0] + dx * u, a[1] + dy * u, dx / m, dy / m];
     }
-    function sync() { if (!anim) return; if (paused || !vis) anim.pause(); else anim.play(); }
-    start();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(start);
-    if ("IntersectionObserver" in window) new IntersectionObserver(function (en) { vis = en[0].isIntersecting; sync(); }).observe(svg);
-    var was = null;
-    setInterval(function () { if (paused !== was) { was = paused; sync(); } }, 400);   // follows the "Pause animations" link
+    var widths = [], unitLen = 0, ready = false, off = 0, last = 0, vis = true, W = 0, H = 0, dpr = 1, sc = 1, ox = 0, oy = 0;
+    function measure() {
+      ctx.font = "800 " + SIZE + "px " + family; widths = []; unitLen = 0;
+      for (var i = 0; i < unit.length; i++) { var w = ctx.measureText(unit[i]).width; widths.push(w); unitLen += w; }
+      ready = unitLen > 0;
+    }
+    function size() {
+      var r = arc.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      sc = Math.max(W / 1600, H / 400); ox = (W - 1600 * sc) / 2; oy = (H - 400 * sc) / 2;   // the same "slice" fit as the SVG
+      draw();
+    }
+    function draw() {
+      if (!ready || !W) return;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.setTransform(sc * dpr, 0, 0, sc * dpr, ox * dpr, oy * dpr);
+      ctx.font = "800 " + SIZE + "px " + family; ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+      var s = ((off % unitLen) + unitLen) % unitLen - unitLen, k = 0;
+      while (s < L) {
+        var w = widths[k], mid = s + w / 2;
+        if (mid > 0 && mid < L && unit[k] !== " ") {
+          var q = at(mid), nx = -q[3], ny = q[2];               // "down" for the letter is to the right of the direction of travel
+          ctx.save(); ctx.translate(q[0] + nx * DY, q[1] + ny * DY); ctx.rotate(Math.atan2(q[3], q[2])); ctx.fillText(unit[k], 0, 0); ctx.restore();
+        }
+        s += w; k = (k + 1) % unit.length;
+      }
+    }
+    function go() { measure(); if (!ready) return; arc.classList.add("cv-on"); size(); }
+    go();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(go);
+    window.addEventListener("resize", size);
+    if ("IntersectionObserver" in window) new IntersectionObserver(function (en) { vis = en[0].isIntersecting; }).observe(arc);
+    if (reduce) return;
+    function step(t) {
+      requestAnimationFrame(step);
+      var dt = Math.min(100, t - (last || t)); last = t;
+      if (paused || !vis || !ready) return;
+      off += dir * dt * 0.11; draw();                    // the same speed as before: 110 units a second
+    }
+    requestAnimationFrame(step);
   });
 
   /* ----- Big statement: words turn from pale orange to charcoal as you scroll ----- */
