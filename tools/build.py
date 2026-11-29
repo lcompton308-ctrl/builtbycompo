@@ -482,7 +482,7 @@ def page(name, p, preview=False):
     head = f'''<title>{p["title"]}</title>
 <meta name="description" content="{html.escape(p["desc"])}">
 {'<meta name="robots" content="noindex">' if p.get("noindex") else f'<link rel="canonical" href="{canon}">'}
-<meta name="theme-color" content="#f6f4ef">
+<meta name="theme-color" content="#ffffff">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Built by Compo">
 <meta property="og:title" content="{html.escape(p["title"])}">

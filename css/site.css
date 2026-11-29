@@ -5,15 +5,15 @@
 @font-face { font-family: "Roboto"; src: url("../fonts/roboto.woff") format("woff"); font-weight: 100 900; font-stretch: 75% 100%; font-display: swap; }
 
 :root {
-  --canvas: #f6f4ef;       /* warm off-white: the page */
-  --card: #fffdf9;         /* lighter card surface */
+  --canvas: #ffffff;       /* white: the page (was cream #f6f4ef until 29 Nov 2026) */
+  --card: #ffffff;         /* card surface (outlined with --line) */
   --peach: #ffd9c7;        /* soft orange tint */
   --orange: #ff5412;       /* main brand colour: pills, panels, ribbons */
   --orange-text: #e8480a;  /* slightly deeper orange so large words pass contrast on the canvas */
   --crimson: #c82828;      /* second colour: ticks, small accents */
   --ink: #171615;          /* charcoal: text and small accents only */
   --muted: #5a554e;
-  --line: #e7dccf;
+  --line: #e8e6e3;
   --footer-red: #f42902;
   --f-display: "Roboto", "Segoe UI", Arial, sans-serif;
   --f-accent: "Soft Serif Stand-in", "Cooper Black", Georgia, serif;   /* stand-in for Bogart until it is licensed */
@@ -290,7 +290,7 @@ fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; }
 
 /* ---------- Footer: the page fades into the liquid, then one centred invitation and the big name ---------- */
 .site-foot { position: relative; background: var(--footer-red); color: #fff; overflow: hidden; isolation: isolate; text-align: center; }
-.site-foot::before { content: ""; position: absolute; inset: 0 0 auto 0; height: clamp(240px, 34vw, 420px); background: linear-gradient(var(--canvas) 0%, rgba(246, 244, 239, .92) 18%, rgba(246, 244, 239, .6) 45%, rgba(246, 244, 239, .22) 72%, rgba(246, 244, 239, 0) 100%); z-index: 0; pointer-events: none; }
+.site-foot::before { content: ""; position: absolute; inset: 0 0 auto 0; height: clamp(240px, 34vw, 420px); background: linear-gradient(var(--canvas) 0%, rgba(255, 255, 255, .92) 18%, rgba(255, 255, 255, .6) 45%, rgba(255, 255, 255, .22) 72%, rgba(255, 255, 255, 0) 100%); z-index: 0; pointer-events: none; }
 .site-foot .wrap, .foot-logo { position: relative; z-index: 1; }
 .site-foot .wrap { padding-block: clamp(250px, 36vw, 450px) 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(26px, 4vw, 40px); justify-items: center; }
 .foot-talk { display: grid; gap: 14px; justify-items: center; width: min(100%, 640px); }
@@ -330,7 +330,7 @@ fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; }
 
 /* ---------- Hero fades out into the page (mirror of the footer fade) ---------- */
 .hero-panel { padding-bottom: clamp(190px, 28vw, 360px); min-height: calc(100vh + 120px); min-height: calc(100svh + 120px); }
-.hero-panel::after { content: ""; position: absolute; inset: auto 0 0 0; height: clamp(170px, 26vw, 330px); background: linear-gradient(to top, var(--canvas) 0%, rgba(246, 244, 239, .92) 18%, rgba(246, 244, 239, .6) 45%, rgba(246, 244, 239, .22) 72%, rgba(246, 244, 239, 0) 100%); pointer-events: none; }
+.hero-panel::after { content: ""; position: absolute; inset: auto 0 0 0; height: clamp(170px, 26vw, 330px); background: linear-gradient(to top, var(--canvas) 0%, rgba(255, 255, 255, .92) 18%, rgba(255, 255, 255, .6) 45%, rgba(255, 255, 255, .22) 72%, rgba(255, 255, 255, 0) 100%); pointer-events: none; }
 .arc { margin-top: clamp(-40px, -3vw, -10px); }
 
 /* ---------- Fonts: Roboto for reading; the soft serif for headlines, highlight words and the logo; the same serif on the ribbon ---------- */
