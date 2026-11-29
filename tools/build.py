@@ -364,9 +364,9 @@ PAGES["faqs.html"] = dict(
 ''')
 
 DRAFT = '<p class="draft"><b>Draft.</b> Highlighted parts still need your decision, and this page should be checked by a solicitor or a fixed-fee legal service before you rely on it.</p>'
-def legal(h1, inner):
+def legal(h1, inner, updated="12 November"):
     return f'''
-<section class="page-hero"><div class="wrap narrow"><h1 style="font-size:clamp(2.2rem,7vw,4.5rem)">{h1}</h1><p class="muted">Last updated: 12 November {YEAR}</p></div></section>
+<section class="page-hero"><div class="wrap narrow"><h1 style="font-size:clamp(2.2rem,7vw,4.5rem)">{h1}</h1><p class="muted">Last updated: {updated} {YEAR}</p></div></section>
 <section style="padding-top:0"><div class="wrap narrow legal">{inner}</div></section>'''
 
 WHO = f'Built by Compo is the trading name of Luke Compton, a sole trader based in Essex, England. Email: <a href="mailto:{EMAIL}">{EMAIL}</a>.'
@@ -406,7 +406,7 @@ PAGES["privacy.html"] = dict(title="Privacy policy · Built by Compo", desc="How
 <p>See also the <a href="terms.html">website terms</a> and the <a href="refunds.html">refund policy</a>.</p>
 <h2>Changes</h2>
 <p>If I change this policy, I'll update the date at the top of this page.</p>
-'''))
+''', updated="29 November"))
 
 PAGES["terms.html"] = dict(title="Terms and conditions · Built by Compo", desc="Terms for using the Built by Compo website.", body=legal("Terms and conditions", f'''
 <h2>About these terms</h2>
